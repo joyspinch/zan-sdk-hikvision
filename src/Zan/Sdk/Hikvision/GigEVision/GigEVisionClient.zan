@@ -13,6 +13,7 @@ public class GigEVisionClient : IDisposable {
     int nextReqId;
     UdpClient ctrlSocket;
     bool heartbeatRunning;
+    long heartbeatTask;
 
     public GigEVisionClient(string cameraIp, int controlPort) {
         if (cameraIp == null || cameraIp.Length == 0 || !HikvisionUtil.IsSafeToken(cameraIp)) {
@@ -24,6 +25,7 @@ public class GigEVisionClient : IDisposable {
         this.nextReqId = 1;
         this.ctrlSocket = null;
         this.heartbeatRunning = false;
+        this.heartbeatTask = 0;
     }
 
     public GigEVisionClient(string cameraIp) : this(cameraIp, GvcpPacket.DefaultPort) { }
@@ -156,11 +158,12 @@ public class GigEVisionClient : IDisposable {
         if (this.heartbeatRunning) { return; }
         this.heartbeatRunning = true;
         int step = intervalMs > 0 ? intervalMs : 1000;
-        Task.Spawn(this.HeartbeatWorkerAsync(step));
+        this.heartbeatTask = Task.Spawn(this.HeartbeatWorkerAsync(step));
     }
 
     public void StopHeartbeatLoop() {
         this.heartbeatRunning = false;
+        this.heartbeatTask = 0;
     }
 
     private async int HeartbeatWorkerAsync(int intervalMs) {
