@@ -4,10 +4,11 @@ version = "1.0.0"
 description = "Hikvision SDK for Zan (Zero-DLL ISAPI/AlertStream, Artemis, SADP, RTSP/H264, GigE Vision GVCP/GVSP, plus HCNetSDK & MVS bindings)"
 author = "Zan Team"
 license = "MIT"
+capabilities = ["File", "Native", "Net", "Process"]
 
 [dependencies]
-Zan.Json = "^1.0.0"
-Zan.Net = "^1.0.0"
-Zan.Sdk.Core = "^1.0.0"
-Zan.Security = "^1.0.0"
-Zan.Xml = "^1.0.0"
+Zan.Json = { version = "^1.0.0", source = "github:joyspinch/zan-json#main" }
+Zan.Net = { version = "^1.0.0", source = "github:joyspinch/zan-net#main" }
+Zan.Sdk.Core = { version = "^1.0.0", source = "github:joyspinch/zan-sdk-core#main" }
+Zan.Security = { version = "^1.0.0", source = "github:joyspinch/zan-security#main" }
+Zan.Xml = { version = "^1.0.0", source = "github:joyspinch/zan-xml#main" }
