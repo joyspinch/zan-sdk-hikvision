@@ -174,9 +174,11 @@ public class IsapiDigestAuth {
         string alg = this.Algorithm != null ? this.Algorithm.ToUpper() : "MD5";
         if (alg == "SHA-256" || alg == "SHA-256-SESS" || alg == "SHA256") {
             byte[] h256 = Sha256.Hash(input, input.Length);
+            if (h256 == null) { return ""; }
             return Hex.Encode(h256, h256.Length);
         }
         byte[] hmd5 = Md5.Hash(input, input.Length);
+        if (hmd5 == null) { return ""; }
         return Hex.Encode(hmd5, hmd5.Length);
     }
 
