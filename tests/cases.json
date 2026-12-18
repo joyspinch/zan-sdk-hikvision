@@ -1,0 +1,22 @@
+{
+  "sdk_desktop_round28": {
+    "arc": true,
+    "out": "tests/conformance/sdk_desktop_round28.out",
+    "src": "tests/conformance/sdk_desktop_round28.zan"
+  },
+  "sdk_hikvision": {
+    "arc": true,
+    "out": "tests/conformance/sdk_hikvision.out",
+    "src": "tests/conformance/sdk_hikvision.zan"
+  },
+  "sdk_hikvision_advanced": {
+    "arc": true,
+    "out": "tests/conformance/sdk_hikvision_advanced.out",
+    "src": "tests/conformance/sdk_hikvision_advanced.zan"
+  },
+  "sdk_hikvision_native_proto": {
+    "arc": true,
+    "out": "tests/conformance/sdk_hikvision_native_proto.out",
+    "src": "tests/conformance/sdk_hikvision_native_proto.zan"
+  }
+}
