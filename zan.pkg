@@ -3,7 +3,7 @@ namespace_root = "Zan.Sdk.Hikvision"
 version = "1.0.0"
 description = "Hikvision SDK for Zan (Zero-DLL ISAPI/AlertStream, Artemis, SADP, RTSP/H264, GigE Vision GVCP/GVSP, plus HCNetSDK & MVS bindings)"
 author = "Zan Team"
-license = "MIT"
+license = "LicenseRef-Zan-MIT-Custom"
 capabilities = ["File", "Native", "Net"]
 
 [dependencies]
