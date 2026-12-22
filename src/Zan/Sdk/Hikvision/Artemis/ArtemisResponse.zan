@@ -1,10 +1,12 @@
 using System;
+using System.Collections.Generic;
 using Zan.Json;
+using Zan.Sdk.Core;
 using Zan.Sdk.Hikvision;
 
 namespace Zan.Sdk.Hikvision.Artemis;
 
-// 海康开放平台（Artemis）统一 JSON 响应解包。
+// 海康开放平台（Artemis）统一 JSON 响应解包与零二次序列化宽容绑定门面。
 // 约定：{ "code": "0", "msg": "success", "data": ... }；非 2xx 或 code != "0" 时抛 HikvisionException。
 public class ArtemisResponse {
     public int StatusCode;
@@ -21,6 +23,22 @@ public class ArtemisResponse {
         this.RawBody = rawBody;
         this.Root = root;
         this.Data = data;
+    }
+
+    // 零二次序列化直接从已解析的 Data 节点宽容绑定强类型 DTO。
+    public T Bind<T>() {
+        return SdkEnvelope.Bind<T>(this.Data);
+    }
+
+    // 提取 Data 数组或 Data.list 分页列表并单态化绑定为 List<T>。
+    public List<T> BindList<T>(string listKey = "list") {
+        if (this.Data == null || this.Data.IsNull()) {
+            return new List<T>();
+        }
+        if (this.Data.IsArray()) {
+            return SdkEnvelope.BindArray<T>(this.Data);
+        }
+        return SdkEnvelope.BindListKey<T>(this.Data, listKey);
     }
 
     public static ArtemisResponse Parse(int statusCode, string body) {

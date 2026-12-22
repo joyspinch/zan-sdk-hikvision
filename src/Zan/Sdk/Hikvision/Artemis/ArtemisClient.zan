@@ -1,27 +1,25 @@
 using System;
+using System.Collections.Generic;
 using Zan.Json;
+using Zan.Net.External;
 using Zan.Net.Http;
 using Zan.Net.Http.Client;
-using Zan.Net.External;
+using Zan.Net.Tls;
+using Zan.Sdk.Core;
 using Zan.Sdk.Core.Http;
 using Zan.Sdk.Hikvision;
 
 namespace Zan.Sdk.Hikvision.Artemis;
 
 // 海康开放平台 / 综合安防管理平台（iSecure Center / Artemis HTTPS OpenAPI）客户端。
-// 内置 AK/SK HMAC-SHA256 签名与 HTTP 连接池复用，覆盖资源管理、视频预览/抓图、云台控制、录像回放、
-// 事件订阅、人员与门禁控门/通行记录及任意接口透传。
+// 收拢至 zan-sdk-core SdkTransport 统一管道，内置 AK/SK HMAC-SHA256 签名、连接池复用、mTLS/公钥固定与耗时追踪。
 public class ArtemisClient : IDisposable {
-    string appKey;
-    string appSecret;
-    string host;
-    int port;
-    string apiPrefix;
-    bool useTls;
-    bool includeContentMd5;
-    int timeoutMs;
-    ExternalCallPolicy callPolicy;
-    SdkHttpPool httpPool;
+    private string appKey;
+    private string appSecret;
+    private string apiPrefix;
+    private bool includeContentMd5;
+    private bool hasCustomPolicy;
+    private SdkTransport transport;
 
     public ArtemisClient(string host, int port, string appKey, string appSecret) {
         if (host == null || host.Length == 0 || !HikvisionUtil.IsSafeToken(host)) {
@@ -33,20 +31,49 @@ public class ArtemisClient : IDisposable {
         if (appKey == null || appKey.Length == 0 || appSecret == null || appSecret.Length == 0) {
             throw new HikvisionException("client.paramError", "appKey 与 appSecret 不能为空", "");
         }
-        this.host = host;
-        this.port = port;
         this.appKey = appKey;
         this.appSecret = appSecret;
         this.apiPrefix = "/artemis";
-        this.useTls = true;
         this.includeContentMd5 = false;
-        this.timeoutMs = 30000;
-        this.callPolicy = null;
-        this.httpPool = new SdkHttpPool();
+        this.hasCustomPolicy = false;
+        this.transport = new SdkTransport(host, port, true, 30000, 0, 200);
+        this.RefreshDefaultPolicy();
+    }
+
+    private ArtemisClient(SdkTransport forked, string appKey, string appSecret, string apiPrefix,
+                          bool includeContentMd5, bool hasCustomPolicy) {
+        this.transport = forked;
+        this.appKey = appKey;
+        this.appSecret = appSecret;
+        this.apiPrefix = apiPrefix;
+        this.includeContentMd5 = includeContentMd5;
+        this.hasCustomPolicy = hasCustomPolicy;
     }
 
     public void Dispose() {
-        this.httpPool.Dispose();
+        this.transport.Dispose();
+    }
+
+    public SdkHttpPool ConnectionPool { get { return this.transport.Pool; } }
+
+    // 派生多应用密钥会话：默认共享热连接池，配置变更时自动写时分离。
+    public ArtemisClient WithCredentials(string newAppKey, string newAppSecret) {
+        if (newAppKey == null || newAppKey.Length == 0 || newAppSecret == null || newAppSecret.Length == 0) {
+            throw new HikvisionException("client.paramError", "appKey 与 appSecret 不能为空", "");
+        }
+        return new ArtemisClient(this.transport.ForkSession(), newAppKey, newAppSecret,
+            this.apiPrefix, this.includeContentMd5, this.hasCustomPolicy);
+    }
+
+    private void RefreshDefaultPolicy() {
+        if (this.hasCustomPolicy) { return; }
+        ExternalCallPolicy policy = ExternalCallPolicy.Default().TotalTimeout(this.transport.TimeoutMs);
+        if (!this.transport.UseTls) {
+            policy.AllowLocalHttp().AllowPrivate();
+        } else {
+            policy.AllowLoopback().AllowPrivate();
+        }
+        this.transport.SetCallPolicy(policy);
     }
 
     // 设置网关前缀（默认 "/artemis"；若直连自定义网关可传 ""）。
@@ -63,14 +90,12 @@ public class ArtemisClient : IDisposable {
 
     // 切换 HTTP 明文模式（默认 HTTPS；适用于内网网关或本地测试，目标策略仍受 ExternalCallPolicy 约束）。
     public ArtemisClient PlainHttpMode() {
-        this.useTls = false;
-        this.httpPool.Invalidate();
-        return this;
+        return this.UseTls(false);
     }
 
     public ArtemisClient UseTls(bool enable) {
-        this.useTls = enable;
-        this.httpPool.Invalidate();
+        this.transport.SetEndpoint(this.transport.Host, this.transport.Port, enable);
+        this.RefreshDefaultPolicy();
         return this;
     }
 
@@ -84,32 +109,51 @@ public class ArtemisClient : IDisposable {
         if (ms <= 0) {
             throw new HikvisionException("client.paramError", "timeoutMs 必须 > 0", "");
         }
-        this.timeoutMs = ms;
-        this.httpPool.Invalidate();
+        this.transport.SetTimeout(ms);
+        this.RefreshDefaultPolicy();
         return this;
     }
 
     public ArtemisClient WithCallPolicy(ExternalCallPolicy policy) {
-        this.callPolicy = policy;
-        this.httpPool.Invalidate();
+        this.hasCustomPolicy = policy != null;
+        if (policy != null) {
+            this.transport.SetCallPolicy(policy);
+        } else {
+            this.RefreshDefaultPolicy();
+        }
+        return this;
+    }
+
+    public ArtemisClient PinPublicKey(string spkiSha256Base64) {
+        this.transport.PinPublicKey(spkiSha256Base64);
+        return this;
+    }
+
+    public ArtemisClient SetCertPolicy(CertPolicyFn fn) {
+        this.transport.SetCertPolicy(fn);
+        return this;
+    }
+
+    public ArtemisClient SetClientCertificate(string certFile, string keyFile) {
+        this.transport.SetClientCertificate(certFile, keyFile);
+        return this;
+    }
+
+    public ArtemisClient WithTrace(SdkRequestTraceFn fn) {
+        this.transport.SetTrace(fn);
         return this;
     }
 
     // ---- 1. 基础资源与设备管理 -------------------------------------------------
 
-    // 分页查询区域列表（/api/resource/v1/regions）。
     public async ArtemisResponse GetRegionsAsync(int pageNo, int pageSize) {
-        JsonValue body = ArtemisClient.PageBody(pageNo, pageSize);
-        return await this.PostJsonAsync("/api/resource/v1/regions", body);
+        return await this.PostJsonAsync("/api/resource/v1/regions", ArtemisClient.PageBody(pageNo, pageSize));
     }
 
-    // 分页查询监控点列表（/api/resource/v1/cameras）。
     public async ArtemisResponse GetCamerasAsync(int pageNo, int pageSize) {
-        JsonValue body = ArtemisClient.PageBody(pageNo, pageSize);
-        return await this.PostJsonAsync("/api/resource/v1/cameras", body);
+        return await this.PostJsonAsync("/api/resource/v1/cameras", ArtemisClient.PageBody(pageNo, pageSize));
     }
 
-    // 按监控点编号查询详情（/api/resource/v1/cameras/indexCode）。
     public async ArtemisResponse GetCameraByIndexAsync(string cameraIndexCode) {
         if (cameraIndexCode == null || cameraIndexCode.Length == 0) {
             throw new HikvisionException("client.paramError", "cameraIndexCode 不能为空", "");
@@ -119,13 +163,10 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/resource/v1/cameras/indexCode", body);
     }
 
-    // 分页查询编码设备（NVR/IPC）列表（/api/resource/v1/encodeDevice/get）。
     public async ArtemisResponse GetEncodeDevicesAsync(int pageNo, int pageSize) {
-        JsonValue body = ArtemisClient.PageBody(pageNo, pageSize);
-        return await this.PostJsonAsync("/api/resource/v1/encodeDevice/get", body);
+        return await this.PostJsonAsync("/api/resource/v1/encodeDevice/get", ArtemisClient.PageBody(pageNo, pageSize));
     }
 
-    // 查询监控点在线状态（/api/nms/v1/online/camera/get）。
     public async ArtemisResponse GetCamerasOnlineStatusAsync(int pageNo, int pageSize, string regionId) {
         JsonValue body = ArtemisClient.PageBody(pageNo, pageSize);
         if (regionId != null && regionId.Length > 0) {
@@ -136,8 +177,6 @@ public class ArtemisClient : IDisposable {
 
     // ---- 2. 视频与取流 --------------------------------------------------------
 
-    // 获取监控点实时预览取流 URL（/api/video/v2/cameras/previewURLs）。
-    // streamType: 0=主码流, 1=子码流, 2=第三码流；protocol: rtsp / rtmp / hls / ws。
     public async string GetPreviewUrlAsync(string cameraIndexCode, int streamType, string protocol, int transmode) {
         if (cameraIndexCode == null || cameraIndexCode.Length == 0) {
             throw new HikvisionException("client.paramError", "cameraIndexCode 不能为空", "");
@@ -151,7 +190,6 @@ public class ArtemisClient : IDisposable {
         return resp.Str("url", "");
     }
 
-    // 手动抓图（/api/video/v1/manualCapture），返回图片 URL。
     public async string ManualCaptureAsync(string cameraIndexCode) {
         if (cameraIndexCode == null || cameraIndexCode.Length == 0) {
             throw new HikvisionException("client.paramError", "cameraIndexCode 不能为空", "");
@@ -164,8 +202,6 @@ public class ArtemisClient : IDisposable {
 
     // ---- 3. 云台控制 (PTZ) ----------------------------------------------------
 
-    // 平台云台控制（/api/video/v1/ptzs/controlling）。
-    // action: 0=开始, 1=停止；command: UP/DOWN/LEFT/RIGHT/ZOOM_IN/ZOOM_OUT/GOTO_PRESET 等；speed: 1..100。
     public async ArtemisResponse PtzControlAsync(string cameraIndexCode, int action, string command, int speed, int presetIndex) {
         if (cameraIndexCode == null || cameraIndexCode.Length == 0 || command == null || command.Length == 0) {
             throw new HikvisionException("client.paramError", "cameraIndexCode 与 command 不能为空", "");
@@ -179,7 +215,6 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/video/v1/ptzs/controlling", body);
     }
 
-    // 添加或修改云台预置点（/api/video/v1/presets/addition）。
     public async ArtemisResponse AddPresetAsync(string cameraIndexCode, int presetIndex, string presetName) {
         JsonValue body = JsonValue.NewObject();
         body.Set("cameraIndexCode", JsonValue.NewStr(cameraIndexCode));
@@ -188,14 +223,12 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/video/v1/presets/addition", body);
     }
 
-    // 查询监控点预置点列表（/api/video/v1/presets/searches）。
     public async ArtemisResponse QueryPresetsAsync(string cameraIndexCode) {
         JsonValue body = JsonValue.NewObject();
         body.Set("cameraIndexCode", JsonValue.NewStr(cameraIndexCode));
         return await this.PostJsonAsync("/api/video/v1/presets/searches", body);
     }
 
-    // 删除云台预置点（/api/video/v1/presets/deletion）。
     public async ArtemisResponse DeletePresetAsync(string cameraIndexCode, int presetIndex) {
         JsonValue body = JsonValue.NewObject();
         body.Set("cameraIndexCode", JsonValue.NewStr(cameraIndexCode));
@@ -205,8 +238,6 @@ public class ArtemisClient : IDisposable {
 
     // ---- 4. 录像回放 ----------------------------------------------------------
 
-    // 获取录像回放取流 URL 与录像片段列表（/api/video/v2/cameras/playbackURLs）。
-    // beginTime / endTime 使用 ISO-8601 带时区格式（可由 HikvisionUtil.FormatArtemisTime 构造）。
     public async ArtemisResponse GetPlaybackUrlAsync(string cameraIndexCode, int recordLocation,
             string protocol, string beginTime, string endTime) {
         if (cameraIndexCode == null || cameraIndexCode.Length == 0) {
@@ -223,7 +254,6 @@ public class ArtemisClient : IDisposable {
 
     // ---- 5. 报警与事件订阅 ----------------------------------------------------
 
-    // 按事件类型订阅平台告警推送（/api/eventService/v1/eventSubscriptionByEventTypes）。
     public async ArtemisResponse SubscribeEventsAsync(List<int> eventTypes, string eventDest, int subType) {
         if (eventTypes == null || eventTypes.Count == 0 || eventDest == null || eventDest.Length == 0) {
             throw new HikvisionException("client.paramError", "eventTypes 与 eventDest 不能为空", "");
@@ -239,7 +269,6 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/eventService/v1/eventSubscriptionByEventTypes", body);
     }
 
-    // 按事件类型取消订阅（/api/eventService/v1/eventUnSubscriptionByEventTypes）。
     public async ArtemisResponse UnsubscribeEventsAsync(List<int> eventTypes) {
         JsonValue arr = JsonValue.NewArray();
         if (eventTypes != null) {
@@ -252,19 +281,16 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/eventService/v1/eventUnSubscriptionByEventTypes", body);
     }
 
-    // 查询当前事件订阅信息（/api/eventService/v1/eventSubscriptionView）。
     public async ArtemisResponse GetEventSubscriptionsAsync() {
         return await this.PostJsonAsync("/api/eventService/v1/eventSubscriptionView", JsonValue.NewObject());
     }
 
     // ---- 6. 门禁 / 人员 / 考勤 ------------------------------------------------
 
-    // 分页查询人员列表（/api/resource/v2/person/personList）。
     public async ArtemisResponse GetPersonsAsync(int pageNo, int pageSize) {
         return await this.PostJsonAsync("/api/resource/v2/person/personList", ArtemisClient.PageBody(pageNo, pageSize));
     }
 
-    // 添加人员（/api/resource/v2/person/single/add）。
     public async ArtemisResponse AddPersonAsync(string personName, string orgIndexCode, string phoneNo, string jobNo) {
         JsonValue body = JsonValue.NewObject();
         body.Set("personName", JsonValue.NewStr(personName));
@@ -274,20 +300,12 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/resource/v2/person/single/add", body);
     }
 
-    // 批量删除人员（/api/resource/v1/person/batch/delete）。
     public async ArtemisResponse DeletePersonsAsync(List<string> personIds) {
-        JsonValue arr = JsonValue.NewArray();
-        if (personIds != null) {
-            for (int i = 0; i < personIds.Count; i = i + 1) {
-                arr.Append(JsonValue.NewStr(personIds[i]));
-            }
-        }
         JsonValue body = JsonValue.NewObject();
-        body.Set("personIds", arr);
+        body.Set("personIds", SdkJsonCoerce.ToStringArray(personIds));
         return await this.PostJsonAsync("/api/resource/v1/person/batch/delete", body);
     }
 
-    // 为人员添加人脸（/api/resource/v1/face/single/add，faceData 为 Base64 JPEG）。
     public async ArtemisResponse AddPersonFaceAsync(string personId, string faceDataBase64) {
         JsonValue body = JsonValue.NewObject();
         body.Set("personId", JsonValue.NewStr(personId));
@@ -295,22 +313,16 @@ public class ArtemisClient : IDisposable {
         return await this.PostJsonAsync("/api/resource/v1/face/single/add", body);
     }
 
-    // 门禁点远程控门（/api/acs/v2/door/doControl，controlType: 0=常开, 1=门闭, 2=反锁/开门视版本而定，常用 2=开门）。
     public async ArtemisResponse ControlDoorAsync(List<string> doorIndexCodes, int controlType) {
         if (doorIndexCodes == null || doorIndexCodes.Count == 0) {
             throw new HikvisionException("client.paramError", "doorIndexCodes 不能为空", "");
         }
-        JsonValue arr = JsonValue.NewArray();
-        for (int i = 0; i < doorIndexCodes.Count; i = i + 1) {
-            arr.Append(JsonValue.NewStr(doorIndexCodes[i]));
-        }
         JsonValue body = JsonValue.NewObject();
-        body.Set("doorIndexCodes", arr);
+        body.Set("doorIndexCodes", SdkJsonCoerce.ToStringArray(doorIndexCodes));
         body.Set("controlType", JsonValue.NewInt(controlType));
         return await this.PostJsonAsync("/api/acs/v2/door/doControl", body);
     }
 
-    // 查询门禁通行事件（/api/acs/v2/door/events）。
     public async ArtemisResponse SearchDoorEventsAsync(string startTime, string endTime, int pageNo, int pageSize) {
         JsonValue body = ArtemisClient.PageBody(pageNo, pageSize);
         if (startTime != null && startTime.Length > 0) { body.Set("startTime", JsonValue.NewStr(startTime)); }
@@ -320,13 +332,11 @@ public class ArtemisClient : IDisposable {
 
     // ---- 7. 通用透传调用 ------------------------------------------------------
 
-    // 通用 POST JSON 接口调用（apiPath 如 "/api/video/v2/cameras/previewURLs"，自动拼接 apiPrefix）。
     public async ArtemisResponse PostJsonAsync(string apiPath, JsonValue body) {
         string jsonBody = body != null ? body.ToJson() : "{}";
         return await this.SendSignedAsync("POST", apiPath, jsonBody);
     }
 
-    // 通用 GET 接口调用（支持携带查询串，自动按字典序规范化参与签名）。
     public async ArtemisResponse GetAsync(string apiPath) {
         return await this.SendSignedAsync("GET", apiPath, "");
     }
@@ -348,9 +358,11 @@ public class ArtemisClient : IDisposable {
         string toSign = ArtemisSigner.BuildStringToSign(reqMethod, accept, contentMd5,
             contentType, "", this.appKey, nonce, ts, fullPath);
         string sig = ArtemisSigner.Sign(this.appSecret, toSign);
+        long startMs = Stopwatch.GetMilliseconds();
 
         try {
-            using (SdkHttpLease lease = this.AcquireHttpLease()) {
+            using (SdkHttpLease lease = this.transport.AcquireLease(
+                this.transport.Host, this.transport.Port, this.transport.UseTls)) {
                 HttpClient http = lease.Client;
                 http.SetHeader("Accept", accept);
                 http.SetHeader("Content-Type", contentType);
@@ -369,27 +381,18 @@ public class ArtemisClient : IDisposable {
                     rb = resp.body;
                 }
                 lease.MarkHealthy();
-                return ArtemisResponse.Parse(sc, rb);
+                ArtemisResponse parsed = ArtemisResponse.Parse(sc, rb);
+                this.transport.EmitTrace(reqMethod, fullPath, sc, Stopwatch.GetMilliseconds() - startMs, 0, "");
+                return parsed;
             }
         } catch (HikvisionException e) {
+            this.transport.EmitTrace(reqMethod, fullPath, e.StatusCode, Stopwatch.GetMilliseconds() - startMs, 0, e.Code);
             throw e;
         } catch (Exception e) {
+            this.transport.EmitTrace(reqMethod, fullPath, 0, Stopwatch.GetMilliseconds() - startMs, 0, "client.networkError");
             throw new HikvisionException("client.networkError",
                 e != null && e.Message != null ? e.Message : "Artemis network error", "");
         }
-    }
-
-    private SdkHttpLease AcquireHttpLease() {
-        ExternalCallPolicy policy = this.callPolicy;
-        if (policy == null) {
-            policy = ExternalCallPolicy.Default().TotalTimeout(this.timeoutMs);
-            if (!this.useTls) {
-                policy.AllowLocalHttp().AllowPrivate();
-            } else {
-                policy.AllowLoopback().AllowPrivate();
-            }
-        }
-        return this.httpPool.Acquire(this.host, this.port, this.useTls, this.timeoutMs, policy);
     }
 
     private static JsonValue PageBody(int pageNo, int pageSize) {

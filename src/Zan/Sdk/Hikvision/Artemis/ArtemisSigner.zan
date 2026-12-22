@@ -1,10 +1,11 @@
 using System;
+using System.Collections.Generic;
 using System.Text;
-using Zan.Security.Cryptography;
+using Zan.Sdk.Core;
 
 namespace Zan.Sdk.Hikvision.Artemis;
 
-// 海康开放平台（Artemis / iSecure Center）AK/SK HMAC-SHA256 请求签名器。
+// 海康开放平台（Artemis / iSecure Center）AK/SK HMAC-SHA256 请求签名器（收拢至 zan-sdk-core SdkSign）。
 // 严格遵循海康官方签名串规范：
 //   METHOD + "\n" +
 //   Accept + "\n" +
@@ -22,9 +23,7 @@ public class ArtemisSigner {
 
     // 计算请求体的 Content-MD5（Base64(MD5(body))）；空正文返回空字符串。
     public static string ComputeContentMd5(string body) {
-        if (body == null || body.Length == 0) { return ""; }
-        byte[] digest = Md5.Hash(body, body.Length);
-        return Base64.Encode(digest);
+        return SdkSign.Md5Base64(body);
     }
 
     // 规范化 URL（若包含 query 参数，将参数按 key 字典序排列重组）。
@@ -39,7 +38,7 @@ public class ArtemisSigner {
         List<string> pairs = new List<string>();
         int start = 0;
         for (int i = 0; i <= query.Length; i = i + 1) {
-            if (i == query.Length || (query[i] & 255) == 38) { // '&'
+            if (i == query.Length || (query[i] & 255) == 38) {
                 if (i > start) {
                     pairs.Add(query.Substring(start, i - start));
                 }
@@ -48,12 +47,11 @@ public class ArtemisSigner {
         }
         if (pairs.Count == 0) { return pathOnly; }
 
-        // 按参数名（'=' 之前）升序插入排序，与海康 Artemis 网关排序规则一致。
         for (int i = 1; i < pairs.Count; i = i + 1) {
             string cur = pairs[i];
             string curKey = ArtemisSigner.QueryKeyOf(cur);
             int j = i - 1;
-            while (j >= 0 && ArtemisSigner.CompareOrdinal(ArtemisSigner.QueryKeyOf(pairs[j]), curKey) > 0) {
+            while (j >= 0 && String.CompareOrdinal(ArtemisSigner.QueryKeyOf(pairs[j]), curKey) > 0) {
                 pairs[j + 1] = pairs[j];
                 j = j - 1;
             }
@@ -107,27 +105,12 @@ public class ArtemisSigner {
 
     // 使用 appSecret 对待签名原文计算 Base64(HMAC-SHA256)。
     public static string Sign(string appSecret, string stringToSign) {
-        string secret = appSecret != null ? appSecret : "";
-        string msg = stringToSign != null ? stringToSign : "";
-        byte[] mac = Hmac.Sha256Mac(secret, secret.Length, msg, msg.Length);
-        return Base64.Encode(mac);
+        return SdkSign.HmacSha256Base64(stringToSign, appSecret);
     }
 
     private static string QueryKeyOf(string pair) {
         int eq = pair.IndexOf("=");
         if (eq < 0) { return pair; }
         return pair.Substring(0, eq);
-    }
-
-    private static int CompareOrdinal(string a, string b) {
-        int la = a != null ? a.Length : 0;
-        int lb = b != null ? b.Length : 0;
-        int n = la < lb ? la : lb;
-        for (int i = 0; i < n; i = i + 1) {
-            int ca = a[i] & 255;
-            int cb = b[i] & 255;
-            if (ca != cb) { return ca - cb; }
-        }
-        return la - lb;
     }
 }

@@ -1,0 +1,77 @@
+using System;
+using System.Collections.Generic;
+using Zan.Json;
+using Zan.Sdk.Hikvision;
+using Zan.Sdk.Hikvision.Artemis;
+
+public class CameraResourceDto {
+    public JsonValue RawJson = null;
+    public string CameraIndexCode = "";
+    public string CameraName = "";
+    public int ChannelNo = 0;
+    public long CreateTimeMs = 0L;
+}
+
+class Program {
+    static int failures = 0;
+
+    static void Check(bool cond, string msg) {
+        if (!cond) {
+            Console.WriteLine("FAIL: " + msg);
+            failures = failures + 1;
+        }
+    }
+
+    static void Main() {
+        // 1. ArtemisSigner Content-MD5 / URL 字典序规范化 / HMAC-SHA256 Base64 确定性向量验证
+        Check(ArtemisSigner.ComputeContentMd5("") == "", "empty body Content-MD5");
+        string md5 = ArtemisSigner.ComputeContentMd5("{\"pageNo\":1,\"pageSize\":20}");
+        Check(md5.Length == 24, "non-empty Content-MD5 base64");
+        string canon = ArtemisSigner.CanonicalizeUrl("/artemis/api/resource/v1/cameras?z=9&a=1&m=5");
+        Check(canon == "/artemis/api/resource/v1/cameras?a=1&m=5&z=9", "CanonicalizeUrl sorted query");
+        string toSign = ArtemisSigner.BuildStringToSign("post", "*/*", md5, "application/json", "",
+            "ak_demo", "nonce_001", "1700000000000", "/artemis/api/resource/v1/cameras?b=2&a=1");
+        string sig1 = ArtemisSigner.Sign("sk_demo", toSign);
+        string sig2 = ArtemisSigner.Sign("sk_demo", toSign);
+        Check(sig1.Length > 20 && sig1 == sig2, "ArtemisSigner deterministic HMAC-SHA256 Base64");
+
+        // 2. ArtemisClient.WithCredentials 共享热连接池与配置变更写时分离验证
+        using (ArtemisClient root = new ArtemisClient("192.168.1.100", 443, "ak1", "sk1")) {
+            using (ArtemisClient subA = root.WithCredentials("ak2", "sk2")) {
+                using (ArtemisClient subB = root.WithCredentials("ak3", "sk3")) {
+                    Check((object)root.ConnectionPool == (object)subA.ConnectionPool, "subA shares root pool");
+                    Check((object)root.ConnectionPool == (object)subB.ConnectionPool, "subB shares root pool");
+                    subB.Timeout(10000);
+                    Check((object)root.ConnectionPool != (object)subB.ConnectionPool, "subB detaches pool on Timeout CoW");
+                    Check((object)root.ConnectionPool == (object)subA.ConnectionPool, "subA keeps root pool");
+                }
+            }
+        }
+
+        // 3. ArtemisResponse.Bind<T>() / BindList<T>() 零二次序列化宽容绑定验证
+        string singleBody = "{\"code\":\"0\",\"msg\":\"success\",\"data\":{\"cameraIndexCode\":\"cam_001\",\"cameraName\":\"东门球机\",\"channelNo\":\"3\",\"createTimeMs\":\"1700000000123\",\"regionIndexCode\":\"reg_01\"}}";
+        ArtemisResponse singleResp = ArtemisResponse.Parse(200, singleBody);
+        CameraResourceDto cam = singleResp.Bind<CameraResourceDto>();
+        Check(cam != null && cam.CameraIndexCode == "cam_001" && cam.CameraName == "东门球机"
+            && cam.ChannelNo == 3 && cam.CreateTimeMs == 1700000000123L
+            && cam.RawJson != null && cam.RawJson.Str("regionIndexCode", "") == "reg_01",
+            "ArtemisResponse.Bind coerced camelCase/string numbers and captured RawJson");
+
+        string pagedBody = "{\"code\":\"0x00000000\",\"msg\":\"success\",\"data\":{\"total\":2,\"pageNo\":1,\"pageSize\":20,\"list\":[{\"camera_index_code\":\"c1\",\"camera_name\":\"A\",\"channel_no\":1},{\"cameraIndexCode\":\"c2\",\"cameraName\":\"B\",\"channelNo\":\"2\"}]}}";
+        ArtemisResponse pagedResp = ArtemisResponse.Parse(200, pagedBody);
+        List<CameraResourceDto> pagedList = pagedResp.BindList<CameraResourceDto>();
+        Check(pagedList.Count == 2 && pagedList[0].CameraIndexCode == "c1" && pagedList[1].CameraIndexCode == "c2" && pagedList[1].ChannelNo == 2,
+            "ArtemisResponse.BindList bound paged data.list across snake_case and camelCase");
+
+        string directArrBody = "{\"code\":\"200\",\"msg\":\"ok\",\"data\":[{\"cameraIndexCode\":\"c9\",\"cameraName\":\"Direct\",\"channelNo\":9}]}";
+        ArtemisResponse arrResp = ArtemisResponse.Parse(200, directArrBody);
+        List<CameraResourceDto> arrList = arrResp.BindList<CameraResourceDto>();
+        Check(arrList.Count == 1 && arrList[0].CameraIndexCode == "c9" && arrList[0].ChannelNo == 9,
+            "ArtemisResponse.BindList bound direct array data");
+
+        if (failures > 0) {
+            Environment.Exit(1);
+        }
+        Console.WriteLine("sdk_hikvision_artemis_pipeline_ok");
+    }
+}

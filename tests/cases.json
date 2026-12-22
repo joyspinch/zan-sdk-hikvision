@@ -18,5 +18,10 @@
     "arc": true,
     "out": "tests/conformance/sdk_hikvision_native_proto.out",
     "src": "tests/conformance/sdk_hikvision_native_proto.zan"
+  },
+  "sdk_hikvision_artemis_pipeline": {
+    "arc": true,
+    "out": "tests/conformance/sdk_hikvision_artemis_pipeline.out",
+    "src": "tests/conformance/sdk_hikvision_artemis_pipeline.zan"
   }
 }
