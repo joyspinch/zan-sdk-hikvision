@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsOpenDeviceFn(nint handle, int nAccessMode, int nSwitchoverKey);

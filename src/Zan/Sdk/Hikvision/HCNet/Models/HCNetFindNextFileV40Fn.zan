@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetFindNextFileV40Fn(int findHandle, nint lpFindData);

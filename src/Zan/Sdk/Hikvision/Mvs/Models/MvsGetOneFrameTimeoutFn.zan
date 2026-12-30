@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsGetOneFrameTimeoutFn(nint handle, nint pData, int nDataSize, nint pstFrameInfo, int nMsec);

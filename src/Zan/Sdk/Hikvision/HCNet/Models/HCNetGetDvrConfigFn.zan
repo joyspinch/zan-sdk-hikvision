@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetGetDvrConfigFn(int userId, int dwCommand, int channel, nint lpOutBuffer, int dwOutBufferSize, nint lpBytesReturned);

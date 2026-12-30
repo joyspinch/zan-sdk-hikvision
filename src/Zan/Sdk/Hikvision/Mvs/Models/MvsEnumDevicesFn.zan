@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsEnumDevicesFn(int nTLayerType, nint pstDevList);

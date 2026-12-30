@@ -1,5 +1,4 @@
 using System;
-using System.Text;
 using Zan.Net.Sockets;
 using Zan.Sdk.Hikvision;
 

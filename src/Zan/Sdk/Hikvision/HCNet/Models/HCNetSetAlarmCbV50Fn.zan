@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetSetAlarmCbV50Fn(int index, nint fMessageCallBack, nint pUser);

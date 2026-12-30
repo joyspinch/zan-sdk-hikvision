@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetStdXmlConfigFn(int userId, nint lpInputParam, nint lpOutputParam);

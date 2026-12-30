@@ -1,7 +1,6 @@
 using System;
 using Zan.Json;
 using Zan.Xml;
-using System.Text;
 using Zan.Net.Http;
 using Zan.Net.Http.Client;
 using Zan.Net.External;

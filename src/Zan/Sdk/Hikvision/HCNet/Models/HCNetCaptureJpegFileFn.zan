@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetCaptureJpegFileFn(int userId, int channel, nint lpJpegPara, string sPicFileName);

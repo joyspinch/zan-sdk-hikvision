@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetPtzSpeedOtherFn(int userId, int channel, int dwPtzCommand, int dwStop, int dwSpeed);

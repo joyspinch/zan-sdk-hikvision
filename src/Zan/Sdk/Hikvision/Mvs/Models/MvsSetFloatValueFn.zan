@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsSetFloatValueFn(nint handle, string strKey, float fValue);

@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsGetImageBufferFn(nint handle, nint pFrame, int nMsec);

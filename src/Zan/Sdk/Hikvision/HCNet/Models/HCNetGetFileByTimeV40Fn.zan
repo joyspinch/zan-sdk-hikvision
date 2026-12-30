@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetGetFileByTimeV40Fn(int userId, string sSavedFileName, nint pDownloadCond);

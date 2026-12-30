@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetCaptureJpegMemFn(int userId, int channel, nint lpJpegPara, nint sJpegPicBuffer, int dwPicSize, nint lpSizeReturned);

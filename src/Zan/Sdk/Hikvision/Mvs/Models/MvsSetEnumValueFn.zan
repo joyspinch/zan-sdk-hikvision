@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.Mvs;
+
+public delegate int MvsSetEnumValueFn(nint handle, string strKey, int nValue);

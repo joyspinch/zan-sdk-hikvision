@@ -1,0 +1,4 @@
+
+namespace Zan.Sdk.Hikvision.HCNet;
+
+public delegate int HCNetPtzCruiseOtherFn(int userId, int channel, int dwPtzCruiseCmd, byte byCruiseRoute, byte byCruisePoint, int wInput);
