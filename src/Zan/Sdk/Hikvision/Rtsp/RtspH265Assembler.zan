@@ -24,7 +24,7 @@ public class RtspH265Assembler {
     }
 
     // 喂入一包 RTP 载荷；若重组出完整 NALU 则返回带 Annex-B 起始码的字节数组，未闭合分片返回 null。
-    public byte[] PushRtpPayload(byte[] payload) {
+    public byte[]? PushRtpPayload(byte[] payload) {
         if (payload == null || payload.Length < 2) { return null; }
         int b0 = payload[0] & 255;
         int b1 = payload[1] & 255;
@@ -136,7 +136,7 @@ public class RtspH265Assembler {
         this.fuBuffer = next;
     }
 
-    private static byte[] WrapAnnexB(byte[] src, int off, int len) {
+    private static byte[]? WrapAnnexB(byte[] src, int off, int len) {
         byte[] outBuf = new byte[4 + len];
         outBuf[0] = 0;
         outBuf[1] = 0;
@@ -148,7 +148,7 @@ public class RtspH265Assembler {
         return outBuf;
     }
 
-    private static byte[] UnpackAp(byte[] payload) {
+    private static byte[]? UnpackAp(byte[] payload) {
         long totalOutL = 0L;
         int pos = 2;
         while (pos + 2 <= payload.Length) {

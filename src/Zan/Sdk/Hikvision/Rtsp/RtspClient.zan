@@ -17,10 +17,10 @@ public class RtspClient : IDisposable {
     string password;
     int timeoutMs;
 
-    TcpClient tcp;
+    TcpClient? tcp;
     int cseq;
     string sessionId;
-    IsapiDigestAuth digest;
+    IsapiDigestAuth? digest;
     bool useBasicAuth;
 
     byte[] rxBuf;
@@ -122,7 +122,7 @@ public class RtspClient : IDisposable {
     }
 
     // 发送 SETUP（RTP-over-TCP 交织通道 interleaved=0-1，避免 UDP 端口穿越问题）。
-    public async string SetupInterleavedAsync(string trackUrl, int rtpChannel, int rtcpChannel) {
+    public async string? SetupInterleavedAsync(string trackUrl, int rtpChannel, int rtcpChannel) {
         string url = (trackUrl != null && trackUrl.Length > 0) ? trackUrl : this.baseUrl;
         string transport = "Transport: RTP/AVP/TCP;unicast;interleaved="
             + Convert.ToString(rtpChannel) + "-" + Convert.ToString(rtcpChannel) + "\r\n";
@@ -156,7 +156,7 @@ public class RtspClient : IDisposable {
     }
 
     // 断线自动重连并重新完成 OPTIONS -> DESCRIBE -> SETUP -> PLAY 协商。
-    public async RtspSdpInfo ReconnectAsync() {
+    public async RtspSdpInfo? ReconnectAsync() {
         this.Close();
         this.sessionId = "";
         this.cseq = 0;
@@ -175,18 +175,18 @@ public class RtspClient : IDisposable {
     }
 
     // 一键完成 Connect -> OPTIONS -> DESCRIBE -> SETUP(TCP 0-1) -> PLAY，返回解析后的 SDP 信息。
-    public async RtspSdpInfo OpenStreamAsync() {
+    public async RtspSdpInfo? OpenStreamAsync() {
         await this.ConnectAsync();
         string _opts = await this.OptionsAsync();
         RtspSdpInfo sdp = await this.DescribeAsync();
         string trackUrl = sdp.ResolveTrackUrl(this.baseUrl);
-        string _sid = await this.SetupInterleavedAsync(trackUrl, 0, 1);
+        string? _sid = await this.SetupInterleavedAsync(trackUrl, 0, 1);
         await this.PlayAsync();
         return sdp;
     }
 
     // 从 RTP-over-TCP 交织流中读取下一个 RTP 数据包（自动跳过非目标通道 RTCP 与文本控制消息）。
-    public async RtspRtpPacket ReadNextRtpPacketAsync(int rtpChannel, int readTimeoutMs) {
+    public async RtspRtpPacket? ReadNextRtpPacketAsync(int rtpChannel, int readTimeoutMs) {
         if (this.tcp == null) { return null; }
         int tmo = readTimeoutMs > 0 ? readTimeoutMs : this.timeoutMs;
         while (true) {
@@ -199,7 +199,7 @@ public class RtspClient : IDisposable {
                     | (this.rxBuf[this.rxStart + 3] & 255);
                 if (!await this.EnsureBytesAsync(4 + frameLen, tmo)) { return null; }
                 int payloadOffset = this.rxStart + 4;
-                RtspRtpPacket pkt = null;
+                RtspRtpPacket? pkt = null;
                 if (ch == rtpChannel) {
                     pkt = RtspRtpPacket.Parse(ch, this.rxBuf, payloadOffset, frameLen);
                 }
@@ -214,7 +214,7 @@ public class RtspClient : IDisposable {
 
     public void Close() {
         if (this.tcp != null) {
-            this.tcp.Close();
+            this.tcp!.Close();
             this.tcp = null;
         }
         this.rxStart = 0;
@@ -233,7 +233,7 @@ public class RtspClient : IDisposable {
         int status = RtspClient.ParseStatusCode(resp);
         if (status == 401 && this.username.Length > 0) {
             string wwwAuth = RtspClient.ExtractHeader(resp, "www-authenticate");
-            IsapiDigestAuth parsed = IsapiDigestAuth.ParseChallenge(wwwAuth);
+            IsapiDigestAuth? parsed = IsapiDigestAuth.ParseChallenge(wwwAuth);
             if (parsed != null) {
                 this.digest = parsed;
                 this.useBasicAuth = false;
@@ -263,9 +263,9 @@ public class RtspClient : IDisposable {
         sb.Append(Convert.ToString(this.cseq));
         sb.Append("\r\n");
         sb.Append("User-Agent: ZanHikvisionRtsp/1.0\r\n");
-        if (this.digest != null && this.digest.IsReady) {
+        if (this.digest != null && this.digest!.IsReady) {
             sb.Append("Authorization: ");
-            sb.Append(this.digest.BuildAuthorization(this.username, this.password, method, url));
+            sb.Append(this.digest!.BuildAuthorization(this.username, this.password, method, url));
             sb.Append("\r\n");
         } else if (this.useBasicAuth) {
             sb.Append("Authorization: ");
@@ -283,7 +283,7 @@ public class RtspClient : IDisposable {
         } else {
             sb.Append("\r\n");
         }
-        await this.tcp.SendAsync(sb.ToString());
+        await this.tcp!.SendAsync(sb.ToString());
         return await this.ReadRtspResponseAsync(this.timeoutMs);
     }
 
@@ -333,7 +333,7 @@ public class RtspClient : IDisposable {
             this.rxEnd = avail;
         }
         byte[] tmp = new byte[8192];
-        int n = await this.tcp.RecvBytesAsync(tmp, tmp.Length, tmo);
+        int n = await this.tcp!.RecvBytesAsync(tmp, tmp.Length, tmo);
         if (n <= 0) { return false; }
         long needed = (long)this.rxEnd + (long)n;
         if (needed > 2147483647L) { return false; }

@@ -10,10 +10,10 @@ public class IsapiResponse {
     public int StatusCode;
     public string ContentType;
     public string Body;
-    public byte[] BodyBytes;
+    public byte[]? BodyBytes;
     public int BodyBytesLen;
 
-    public IsapiResponse(int statusCode, string contentType, string body, byte[] bodyBytes, int bodyBytesLen) {
+    public IsapiResponse(int statusCode, string contentType, string body, byte[]? bodyBytes, int bodyBytesLen) {
         this.StatusCode = statusCode;
         this.ContentType = contentType != null ? contentType : "";
         this.Body = body != null ? body : "";
@@ -68,15 +68,15 @@ public class IsapiResponse {
         }
         if (trimmed.IndexOf("ResponseStatus") >= 0) {
             XmlDocument doc = this.AsXml();
-            XmlNode root = doc.RootElement();
+            XmlNode? root = doc.RootElement();
             if (root != null && root.MatchesName("ResponseStatus")) {
-                XmlNode scNode = root.Element("statusCode");
+                XmlNode? scNode = root.Element("statusCode");
                 if (scNode != null) {
                     string scText = scNode.InnerText().Trim();
                     int sc = 1;
                     if (int.TryParse(scText, out sc) && sc != 1) {
-                        XmlNode ssNode = root.Element("statusString");
-                        XmlNode subNode = root.Element("subStatusCode");
+                        XmlNode? ssNode = root.Element("statusString");
+                        XmlNode? subNode = root.Element("subStatusCode");
                         string msg = ssNode != null ? ssNode.InnerText().Trim() : "ISAPI error";
                         string sub = subNode != null ? subNode.InnerText().Trim() : "";
                         throw new HikvisionException("isapi." + Convert.ToString(sc),

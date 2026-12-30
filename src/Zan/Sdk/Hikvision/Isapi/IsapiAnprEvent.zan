@@ -32,17 +32,17 @@ public class IsapiAnprEvent {
     }
 
     // 解析含 <ANPR> 节点的 EventNotificationAlert XML 报文；非 ANPR 报文返回 null。
-    public static IsapiAnprEvent ParseXml(string xml) {
+    public static IsapiAnprEvent? ParseXml(string xml) {
         if (xml == null || xml.Length == 0 || xml.IndexOf("<ANPR") < 0) {
             return null;
         }
-        XmlDocument doc = null;
+        XmlDocument? doc = null;
         try {
             doc = XmlDocument.Parse(xml);
         } catch (Exception e) {
             return null;
         }
-        XmlNode root = doc.RootElement();
+        XmlNode? root = doc!.RootElement();
         if (root == null) { return null; }
         XmlNode anpr = root.MatchesName("ANPR") ? root : root.Element("ANPR");
         if (anpr == null) { return null; }
@@ -64,7 +64,7 @@ public class IsapiAnprEvent {
 
     private static string TextOf(XmlNode parent, string tag) {
         if (parent == null) { return ""; }
-        XmlNode n = parent.Element(tag);
+        XmlNode? n = parent.Element(tag);
         return n != null ? n.InnerText().Trim() : "";
     }
 

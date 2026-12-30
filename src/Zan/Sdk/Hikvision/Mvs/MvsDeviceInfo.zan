@@ -19,7 +19,7 @@ public class MvsDeviceInfo {
     public string UserDefinedName;
     public string CurrentIp;
     // 保留原始 MV_CC_DEVICE_INFO 字节副本，用于后续 MV_CC_CreateHandle 精确回传。
-    public byte[] RawStructBytes;
+    public byte[]? RawStructBytes;
 
     public MvsDeviceInfo() {
         this.Index = 0;

@@ -11,7 +11,7 @@ public class GigEVisionClient : IDisposable {
     int controlPort;
     int timeoutMs;
     int nextReqId;
-    UdpClient ctrlSocket;
+    UdpClient? ctrlSocket;
     bool heartbeatRunning;
     long heartbeatTask;
 
@@ -49,7 +49,7 @@ public class GigEVisionClient : IDisposable {
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
 
         Socket.Initialize();
-        UdpClient udp = UdpClient.Bind("0.0.0.0", 0);
+        UdpClient? udp = UdpClient.Bind("0.0.0.0", 0);
         if (udp == null) {
             throw new HikvisionException("client.networkError", "无法绑定本地 GVCP UDP 套接字", "");
         }
@@ -66,7 +66,7 @@ public class GigEVisionClient : IDisposable {
                     await Task.Delay(5);
                     continue;
                 }
-                GigECameraInfo cam = GigECameraInfo.ParseDiscoveryAck(buf, got);
+                GigECameraInfo? cam = GigECameraInfo.ParseDiscoveryAck(buf, got);
                 if (cam == null) { continue; }
                 string key = cam.SerialNumber.Length > 0 ? cam.SerialNumber : cam.MacAddress;
                 if (!seen.ContainsKey(key)) {
@@ -121,7 +121,7 @@ public class GigEVisionClient : IDisposable {
     }
 
     // 读取相机内置 GenICam XML 描述文件 URL（Bootstrap 寄存器 0x0200）。
-    public async string GetFirstGenICamUrlAsync() {
+    public async string? GetFirstGenICamUrlAsync() {
         byte[] raw = await this.ReadMemoryAsync(GvcpPacket.RegFirstUrl, 512);
         return HikvisionUtil.ReadFixedCStringBytes(raw, 0, raw.Length);
     }
@@ -189,7 +189,7 @@ public class GigEVisionClient : IDisposable {
     }
 
     // 在指定本地 GVSP UDP 套接字上接收并重组一帧完整图像。
-    public static async GvspFrame ReceiveFrameAsync(UdpClient streamSocket, int timeoutMs) {
+    public static async GvspFrame? ReceiveFrameAsync(UdpClient streamSocket, int timeoutMs) {
         if (streamSocket == null) { return null; }
         int waitTotal = timeoutMs > 0 ? timeoutMs : 3000;
         long deadline = DateTime.GetCurrentUnixMilliseconds() + (long)waitTotal;
@@ -201,7 +201,7 @@ public class GigEVisionClient : IDisposable {
                 await Task.Delay(2);
                 continue;
             }
-            GvspFrame frame = assembler.PushPacket(buf, got);
+            GvspFrame? frame = assembler.PushPacket(buf, got);
             if (frame != null) { return frame; }
         }
         return null;
@@ -210,7 +210,7 @@ public class GigEVisionClient : IDisposable {
     public void Close() {
         this.StopHeartbeatLoop();
         if (this.ctrlSocket != null) {
-            this.ctrlSocket.Close();
+            this.ctrlSocket!.Close();
             this.ctrlSocket = null;
         }
     }
@@ -222,7 +222,7 @@ public class GigEVisionClient : IDisposable {
     private void EnsureControlSocket() {
         if (this.ctrlSocket != null) { return; }
         Socket.Initialize();
-        UdpClient s = UdpClient.Bind("0.0.0.0", 0);
+        UdpClient? s = UdpClient.Bind("0.0.0.0", 0);
         if (s == null) {
             throw new HikvisionException("client.networkError", "无法绑定 GVCP 控制套接字", "");
         }
@@ -238,12 +238,12 @@ public class GigEVisionClient : IDisposable {
 
     private async byte[] TransactAsync(byte[] cmd, int reqId, int expectedAckCode) {
         this.EnsureControlSocket();
-        await this.ctrlSocket.SendBytesToAsync(cmd, cmd.Length, this.cameraIp, this.controlPort);
+        await this.ctrlSocket!.SendBytesToAsync(cmd, cmd.Length, this.cameraIp, this.controlPort);
 
         byte[] buf = new byte[2048];
         long deadline = DateTime.GetCurrentUnixMilliseconds() + (long)this.timeoutMs;
         while (DateTime.GetCurrentUnixMilliseconds() < deadline) {
-            int got = this.ctrlSocket.RecvBytesFrom(buf, buf.Length);
+            int got = this.ctrlSocket!.RecvBytesFrom(buf, buf.Length);
             if (got < GvcpPacket.HeaderSize) {
                 await Task.Delay(2);
                 continue;

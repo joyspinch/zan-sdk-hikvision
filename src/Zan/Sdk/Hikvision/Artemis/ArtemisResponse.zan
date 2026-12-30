@@ -47,7 +47,7 @@ public class ArtemisResponse {
             throw new HikvisionException("http." + Convert.ToString(statusCode),
                 "Artemis 网关返回 HTTP " + Convert.ToString(statusCode), raw, statusCode, 0);
         }
-        JsonValue root = null;
+        JsonValue? root = null;
         try {
             root = JsonValue.Parse(raw);
         } catch (Exception e) {
@@ -91,7 +91,7 @@ public class ArtemisResponse {
         return v.AsBool(dflt);
     }
 
-    public JsonValue ListItems() {
+    public JsonValue? ListItems() {
         if (this.Data == null) { return null; }
         if (this.Data.IsArray()) { return this.Data; }
         return this.Data.PathGet("list");

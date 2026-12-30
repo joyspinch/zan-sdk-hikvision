@@ -32,17 +32,17 @@ public class IsapiAlertEvent {
     }
 
     // 解析单条 <EventNotificationAlert> XML 报文。
-    public static IsapiAlertEvent ParseXml(string xml) {
+    public static IsapiAlertEvent? ParseXml(string xml) {
         if (xml == null || xml.Length == 0 || xml.IndexOf("EventNotificationAlert") < 0) {
             return null;
         }
-        XmlDocument doc = null;
+        XmlDocument? doc = null;
         try {
             doc = XmlDocument.Parse(xml);
         } catch (Exception e) {
             return null;
         }
-        XmlNode root = doc.RootElement();
+        XmlNode? root = doc!.RootElement();
         if (root == null || !root.MatchesName("EventNotificationAlert")) {
             return null;
         }
@@ -75,7 +75,7 @@ public class IsapiAlertEvent {
             }
             int chunkEnd = end + endTag.Length;
             string xml = buffer.Substring(start, chunkEnd - start);
-            IsapiAlertEvent ev = IsapiAlertEvent.ParseXml(xml);
+            IsapiAlertEvent? ev = IsapiAlertEvent.ParseXml(xml);
             if (ev != null && output != null) {
                 output.Add(ev);
             }
@@ -85,7 +85,7 @@ public class IsapiAlertEvent {
     }
 
     private static string TextOf(XmlNode root, string tag) {
-        XmlNode n = root.Element(tag);
+        XmlNode? n = root.Element(tag);
         return n != null ? n.InnerText().Trim() : "";
     }
 

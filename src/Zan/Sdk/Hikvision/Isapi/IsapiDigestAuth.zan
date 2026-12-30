@@ -29,7 +29,7 @@ public class IsapiDigestAuth {
     }
 
     // 解析 HTTP 401 响应的 WWW-Authenticate: Digest ... 质询头；非 Digest 返回 null。
-    public static IsapiDigestAuth ParseChallenge(string headerValue) {
+    public static IsapiDigestAuth? ParseChallenge(string headerValue) {
         if (headerValue == null || headerValue.Length == 0) { return null; }
         int idx = IsapiDigestAuth.FindDigestPrefix(headerValue);
         if (idx < 0) { return null; }

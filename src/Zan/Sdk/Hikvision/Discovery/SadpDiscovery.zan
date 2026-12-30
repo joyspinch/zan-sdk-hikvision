@@ -31,7 +31,7 @@ public class SadpDiscovery {
         Dictionary<string, bool> seen = new Dictionary<string, bool>();
 
         Socket.Initialize();
-        UdpClient udp = UdpClient.Bind("0.0.0.0", 0);
+        UdpClient? udp = UdpClient.Bind("0.0.0.0", 0);
         if (udp == null) {
             throw new HikvisionException("client.networkError", "无法绑定本地 SADP UDP 套接字", "");
         }
@@ -50,7 +50,7 @@ public class SadpDiscovery {
                 }
                 string peer = UdpClient.PeerIp();
                 string xml = recvBuf.ToStr(0, got);
-                SadpDeviceInfo dev = SadpDeviceInfo.ParseProbeMatchXml(xml, peer);
+                SadpDeviceInfo? dev = SadpDeviceInfo.ParseProbeMatchXml(xml, peer);
                 if (dev == null) { continue; }
                 string key = dev.DeviceSn.Length > 0 ? dev.DeviceSn : (dev.Mac.Length > 0 ? dev.Mac : dev.Ipv4Address);
                 if (!seen.ContainsKey(key)) {

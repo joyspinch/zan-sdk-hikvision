@@ -30,7 +30,7 @@ public class IsapiDeviceInfo {
     public static IsapiDeviceInfo FromXml(XmlDocument doc) {
         IsapiDeviceInfo info = new IsapiDeviceInfo();
         if (doc == null) { return info; }
-        XmlNode root = doc.RootElement();
+        XmlNode? root = doc.RootElement();
         if (root == null) { return info; }
         info.DeviceName = IsapiDeviceInfo.TextOf(root, "deviceName");
         info.DeviceId = IsapiDeviceInfo.TextOf(root, "deviceID");
@@ -45,7 +45,7 @@ public class IsapiDeviceInfo {
     }
 
     private static string TextOf(XmlNode root, string tag) {
-        XmlNode n = root.Element(tag);
+        XmlNode? n = root.Element(tag);
         return n != null ? n.InnerText().Trim() : "";
     }
 }

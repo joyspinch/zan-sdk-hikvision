@@ -180,13 +180,13 @@ public class MvsClient : IDisposable {
 
     // 基于枚举到的设备创建相机句柄（MV_CC_CreateHandle）。
     public nint CreateHandle(MvsDeviceInfo device) {
-        if (device == null || device.RawStructBytes == null || device.RawStructBytes.Length == 0) {
+        if (device == null || device.RawStructBytes == null || device.RawStructBytes!.Length == 0) {
             return 0;
         }
         lock (this) {
             if (!this.initialized || this.fnCreateHandle == 0) { return 0; }
             nint handleSlot = NativeMemory.Alloc(8);
-            nint devBuf = NativeMemory.Alloc(device.RawStructBytes.Length);
+            nint devBuf = NativeMemory.Alloc(device.RawStructBytes!.Length);
             if (handleSlot == 0 || devBuf == 0) {
                 if (handleSlot != 0) { NativeMemory.Free(handleSlot); }
                 if (devBuf != 0) { NativeMemory.Free(devBuf); }
@@ -194,7 +194,7 @@ public class MvsClient : IDisposable {
             }
             try {
                 NativeMemory.Fill(handleSlot, 0, 8);
-                NativeMemory.Copy(devBuf, (nint)device.RawStructBytes, device.RawStructBytes.Length);
+                NativeMemory.Copy(devBuf, (nint)device.RawStructBytes, device.RawStructBytes!.Length);
                 MvsCreateHandleFn fn = (MvsCreateHandleFn)this.fnCreateHandle;
                 int rc = fn(handleSlot, devBuf);
                 this.lastStatusCode = rc;
@@ -283,7 +283,7 @@ public class MvsClient : IDisposable {
     }
 
     // 零拷贝取一帧图像并安全复制为托管 byte[]，随后自动归还 SDK 内部缓冲（MV_CC_GetImageBuffer + FreeImageBuffer）。
-    public MvsFrameInfo GetImageBuffer(nint handle, int timeoutMs) {
+    public MvsFrameInfo? GetImageBuffer(nint handle, int timeoutMs) {
         lock (this) {
             if (handle == 0 || this.fnGetImageBuffer == 0 || this.fnFreeImageBuffer == 0) { return null; }
             int frameStructSize = 8 + MvsFrameInfo.StructSize;
@@ -319,7 +319,7 @@ public class MvsClient : IDisposable {
     }
 
     // 主动抓帧到调用方指定大小的缓冲区（MV_CC_GetOneFrameTimeout）。
-    public MvsFrameInfo GetOneFrameTimeout(nint handle, int bufferBytes, int timeoutMs) {
+    public MvsFrameInfo? GetOneFrameTimeout(nint handle, int bufferBytes, int timeoutMs) {
         int cap = bufferBytes > 0 ? bufferBytes : (16 * 1024 * 1024);
         lock (this) {
             if (handle == 0 || this.fnGetOneFrameTimeout == 0) { return null; }

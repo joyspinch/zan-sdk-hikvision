@@ -172,7 +172,7 @@ public class HCNetClient : IDisposable {
     }
 
     // 同步登录设备（NET_DVR_Login_V40）；成功返回含 UserId >= 0 的设备信息，失败抛 HikvisionException。
-    public HCNetDeviceInfo LoginV40(string ip, int port, string username, string password) {
+    public HCNetDeviceInfo? LoginV40(string ip, int port, string username, string password) {
         if (ip == null || ip.Length == 0 || port < 1 || port > 65535) {
             throw new HikvisionException("client.paramError", "设备 IP 或端口无效", "");
         }
@@ -270,7 +270,7 @@ public class HCNetClient : IDisposable {
     }
 
     // 单帧 JPEG 抓图到内存字节数组（NET_DVR_CaptureJPEGPicture_NEW）。
-    public byte[] CaptureJpegToBytes(int userId, int channel, int picSize, int picQuality, int maxBufferBytes) {
+    public byte[]? CaptureJpegToBytes(int userId, int channel, int picSize, int picQuality, int maxBufferBytes) {
         int cap = maxBufferBytes > 0 ? maxBufferBytes : (2 * 1024 * 1024);
         lock (this) {
             if (!this.initialized || this.fnCaptureJpegMem == 0 || userId < 0) { return null; }
@@ -504,7 +504,7 @@ public class HCNetClient : IDisposable {
 
     // 通过 HCNetSDK 私有长连接透传标准 ISAPI XML/JSON 报文（NET_DVR_STDXMLConfig）。
     // requestUrl 格式如 "GET /ISAPI/System/deviceInfo" 或 "PUT /ISAPI/AccessControl/RemoteControl/door/1"。
-    public HCNetXmlConfigResult StdXmlConfig(int userId, string requestUrl, string inXml, int outBufferSize, int timeoutMs) {
+    public HCNetXmlConfigResult? StdXmlConfig(int userId, string requestUrl, string inXml, int outBufferSize, int timeoutMs) {
         if (requestUrl == null || requestUrl.Length == 0) {
             return new HCNetXmlConfigResult(false, HCNetError.ParameterError, "", "");
         }
@@ -582,7 +582,7 @@ public class HCNetClient : IDisposable {
     }
 
     // 原始二进制参数读取（NET_DVR_GetDVRConfig）。
-    public byte[] GetDvrConfig(int userId, int command, int channel, int bufferSize) {
+    public byte[]? GetDvrConfig(int userId, int command, int channel, int bufferSize) {
         int cap = bufferSize > 0 ? bufferSize : 4096;
         lock (this) {
             if (!this.initialized || this.fnGetDvrConfig == 0 || userId < 0) { return null; }

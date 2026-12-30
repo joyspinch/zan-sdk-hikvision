@@ -10,7 +10,7 @@ public class GvspAssembler {
     // 单帧 GVSP 重组缓冲区上限（64 MiB），防止恶意超长流触发 int32 溢出或 OOM。
     public const int MaxFrameBytes = 67108864;
 
-    GvspFrame current;
+    GvspFrame? current;
     byte[] buffer;
     int written;
 
@@ -26,7 +26,7 @@ public class GvspAssembler {
     }
 
     // 喂入单个 GVSP UDP 报文；收到对应帧的 Trailer 时返回重组完整的 GvspFrame，否则返回 null。
-    public GvspFrame PushPacket(byte[] pkt, int length) {
+    public GvspFrame? PushPacket(byte[] pkt, int length) {
         if (pkt == null || length < 8 || length > pkt.Length) { return null; }
         int blockId = GvcpPacket.ReadUInt16BE(pkt, 2);
         int fmt = pkt[4] & 255;
@@ -59,7 +59,7 @@ public class GvspAssembler {
         }
 
         if (fmt == GvspAssembler.FormatPayload) {
-            if (this.current == null || this.current.BlockId != blockId) { return null; }
+            if (this.current == null || this.current!.BlockId != blockId) { return null; }
             int payloadLen = length - 8;
             if (payloadLen > 0) {
                 if ((long)this.written + (long)payloadLen > (long)GvspAssembler.MaxFrameBytes) {
@@ -74,13 +74,13 @@ public class GvspAssembler {
         }
 
         if (fmt == GvspAssembler.FormatTrailer) {
-            if (this.current == null || this.current.BlockId != blockId) { return null; }
+            if (this.current == null || this.current!.BlockId != blockId) { return null; }
             byte[] data = new byte[this.written];
             if (this.written > 0) {
                 NativeMemory.Copy((nint)data, (nint)this.buffer, this.written);
             }
-            GvspFrame done = this.current;
-            done.Data = data;
+            GvspFrame? done = this.current;
+            done!.Data = data;
             this.current = null;
             this.written = 0;
             return done;

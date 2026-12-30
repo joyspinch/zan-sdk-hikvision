@@ -105,15 +105,15 @@ public class IsapiAlertSubscriber {
 
         while (attempts < 2) {
             attempts = attempts + 1;
-            using (TcpClient tcp = await TcpClient.ConnectAsync(this.host, this.port, this.connectTimeoutMs, true)) {
+            using (TcpClient? tcp = await TcpClient.ConnectAsync(this.host, this.port, this.connectTimeoutMs, true)) {
                 string req = this.BuildHttpGet(authHeader);
-                await tcp.SendAsync(req);
+                await tcp!.SendAsync(req);
 
                 string acc = "";
                 byte[] buf = new byte[8192];
                 int headerEnd = -1;
                 while (headerEnd < 0) {
-                    int n = await tcp.RecvBytesAsync(buf, buf.Length, this.readTimeoutMs);
+                    int n = await tcp!.RecvBytesAsync(buf, buf.Length, this.readTimeoutMs);
                     if (n <= 0) {
                         throw new HikvisionException("client.networkError", "AlertStream 握手时连接关闭", "");
                     }
@@ -128,7 +128,7 @@ public class IsapiAlertSubscriber {
                 int statusCode = IsapiAlertSubscriber.ParseStatusCode(headerBlock);
                 if (statusCode == 401 && attempts == 1) {
                     string wwwAuth = IsapiAlertSubscriber.FindHeader(headerBlock, "www-authenticate");
-                    IsapiDigestAuth digest = IsapiDigestAuth.ParseChallenge(wwwAuth);
+                    IsapiDigestAuth? digest = IsapiDigestAuth.ParseChallenge(wwwAuth);
                     if (digest == null) {
                         throw new HikvisionException("http.401", "AlertStream 401 且无合法 Digest 质询", headerBlock, 401, 0);
                     }
@@ -167,7 +167,7 @@ public class IsapiAlertSubscriber {
                         int lastOpen = pending.IndexOf("<EventNotificationAlert");
                         pending = lastOpen >= 0 ? pending.Substring(lastOpen) : "";
                     }
-                    int n = await tcp.RecvBytesAsync(buf, buf.Length, this.readTimeoutMs);
+                    int n = await tcp!.RecvBytesAsync(buf, buf.Length, this.readTimeoutMs);
                     if (n <= 0) { break; }
                     pending = pending + buf.ToStr(0, n);
                 }

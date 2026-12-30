@@ -38,17 +38,17 @@ public class SadpDeviceInfo {
     }
 
     // 解析 SADP ProbeMatch XML 报文；非 ProbeMatch 报文返回 null。
-    public static SadpDeviceInfo ParseProbeMatchXml(string xml, string peerIp) {
+    public static SadpDeviceInfo? ParseProbeMatchXml(string xml, string peerIp) {
         if (xml == null || xml.Length == 0 || xml.IndexOf("ProbeMatch") < 0) {
             return null;
         }
-        XmlDocument doc = null;
+        XmlDocument? doc = null;
         try {
             doc = XmlDocument.Parse(xml);
         } catch (Exception e) {
             return null;
         }
-        XmlNode root = doc.RootElement();
+        XmlNode? root = doc!.RootElement();
         if (root == null || !root.MatchesName("ProbeMatch")) {
             return null;
         }
@@ -75,7 +75,7 @@ public class SadpDeviceInfo {
     }
 
     private static string TextOf(XmlNode root, string tag) {
-        XmlNode n = root.Element(tag);
+        XmlNode? n = root.Element(tag);
         return n != null ? n.InnerText().Trim() : "";
     }
 

@@ -39,7 +39,7 @@ public class GigECameraInfo {
     }
 
     // 解析完整 GVCP DISCOVERY_ACK UDP 报文字节（8 字节包头 + 248 字节载荷）。
-    public static GigECameraInfo ParseDiscoveryAck(byte[] packet, int length) {
+    public static GigECameraInfo? ParseDiscoveryAck(byte[] packet, int length) {
         if (packet == null || length < GvcpPacket.HeaderSize + GigECameraInfo.DiscoveryPayloadSize) {
             return null;
         }

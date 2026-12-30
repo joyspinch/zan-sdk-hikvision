@@ -44,7 +44,7 @@ public class HikvisionUtil {
 
     // 生成随机 UUID v4 字符串（用于 Artemis X-Ca-Nonce 等防重放字段）。
     public static string NewUuid() {
-        byte[] raw = RandomNumberGenerator.GetBytes(16);
+        byte[]? raw = RandomNumberGenerator.GetBytes(16);
         if (raw == null) {
             long ts = DateTime.GetCurrentUnixMilliseconds();
             string fallback = "hik-" + Convert.ToString(ts);
@@ -64,7 +64,7 @@ public class HikvisionUtil {
     // 生成指定字节长度的小写十六进制随机串（用于 Digest cnonce）。
     public static string NewRandomHex(int byteCount) {
         int n = byteCount > 0 ? byteCount : 8;
-        byte[] raw = RandomNumberGenerator.GetBytes(n);
+        byte[]? raw = RandomNumberGenerator.GetBytes(n);
         if (raw == null) {
             long ts = DateTime.GetCurrentUnixMilliseconds();
             string s = "hik-cnonce-" + Convert.ToString(ts);
