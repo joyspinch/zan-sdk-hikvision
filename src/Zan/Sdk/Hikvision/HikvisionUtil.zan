@@ -90,13 +90,13 @@ public class HikvisionUtil {
             else if (c == 39) { rep = "&apos;"; }
             if (rep != null) {
                 if (sb == null) { sb = new StringBuilder(n + 16); }
-                if (i > start) { ((StringBuilder)sb).Append(s.Substring(start, i - start)); }
+                if (i > start) { ((StringBuilder)sb).Append(new StringView((nint)s + (nint)start, i - start)); }
                 ((StringBuilder)sb).Append((string)rep);
                 start = i + 1;
             }
         }
         if (sb == null) { return s; }
-        if (start < n) { ((StringBuilder)sb).Append(s.Substring(start, n - start)); }
+        if (start < n) { ((StringBuilder)sb).Append(new StringView((nint)s + (nint)start, n - start)); }
         return ((StringBuilder)sb).ToString();
     }
 
